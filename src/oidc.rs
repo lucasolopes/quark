@@ -463,9 +463,17 @@ impl VerifyError {
 /// which means a malformed `aud` would skip the audience check altogether.
 /// Requiring them explicitly closes that path: absent or malformed becomes a
 /// rejected token instead of a token accepted without verification.
+///
+/// The configured issuer is stored without a trailing slash, but providers
+/// differ on whether the `iss` they emit has one: Authentik
+/// (`https://auth.example/application/o/<slug>/`) and Auth0 (`https://x.auth0.com/`)
+/// do, Keycloak and Google do not. OIDC Discovery says `iss` must equal the
+/// issuer exactly, so both spellings of the same configured issuer are
+/// accepted; nothing else is (no prefix or case-insensitive match).
 pub(crate) fn id_token_validation(issuer: &str, client_id: &str) -> Validation {
     let mut val = Validation::new(Algorithm::RS256);
-    val.set_issuer(&[issuer]);
+    let issuer = issuer.trim_end_matches('/');
+    val.set_issuer(&[issuer.to_string(), format!("{issuer}/")]);
     val.set_audience(&[client_id]);
     val.validate_exp = true;
     val.set_required_spec_claims(&["exp", "iss", "aud"]);
@@ -1577,8 +1585,75 @@ mod tests {
 
         assert!(val.validate_exp);
         assert!(val.validate_aud);
-        assert_eq!(val.iss, Some(["https://idp.example".to_string()].into()));
+        assert_eq!(
+            val.iss,
+            Some(
+                [
+                    "https://idp.example".to_string(),
+                    "https://idp.example/".to_string()
+                ]
+                .into()
+            )
+        );
         assert_eq!(val.aud, Some(["client-123".to_string()].into()));
+    }
+
+    // Authentik and Auth0 put a trailing slash on `iss`; the configured issuer
+    // is stored trimmed. Both spellings must verify, a different issuer must not.
+    #[test]
+    fn id_token_issuer_accepts_trailing_slash_spelling_only() {
+        use jsonwebtoken::{encode, EncodingKey, Header};
+
+        let key = b"issuer-trailing-slash-test-secret";
+        let token_with_iss = |iss: &str| {
+            let claims = serde_json::json!({
+                "iss": iss,
+                "aud": "client-123",
+                "exp": 4_102_444_800u64,
+                "sub": "u1",
+            });
+            encode(
+                &Header::new(Algorithm::HS256),
+                &claims,
+                &EncodingKey::from_secret(key),
+            )
+            .unwrap()
+        };
+        // Same rules as production, only the signature algorithm swapped so the
+        // test does not need an RSA key pair.
+        let check = |configured: &str, iss: &str| {
+            let mut val = id_token_validation(configured, "client-123");
+            val.algorithms = vec![Algorithm::HS256];
+            decode::<serde_json::Value>(&token_with_iss(iss), &DecodingKey::from_secret(key), &val)
+                .is_ok()
+        };
+
+        let configured = "https://auth.example/application/o/quark";
+        assert!(check(
+            configured,
+            "https://auth.example/application/o/quark"
+        ));
+        assert!(check(
+            configured,
+            "https://auth.example/application/o/quark/"
+        ));
+        // A configured value that still carries its slash behaves the same.
+        assert!(check(
+            "https://auth.example/application/o/quark/",
+            "https://auth.example/application/o/quark"
+        ));
+        assert!(!check(
+            configured,
+            "https://auth.example/application/o/quark//"
+        ));
+        assert!(!check(
+            configured,
+            "https://auth.example/application/o/other/"
+        ));
+        assert!(!check(
+            configured,
+            "https://evil.example/application/o/quark/"
+        ));
     }
 
     // Canary for the 2026-07-24 incident: jsonwebtoken 10 made its crypto
