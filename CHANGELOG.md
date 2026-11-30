@@ -20,6 +20,13 @@ layout are not covered.
 
 ## [Unreleased]
 
+### Added
+
+- `QUARK_FORWARD_QUERY`: opt-in, appends the visitor's query string to the
+  redirect destination (merges with an existing query, keeps the fragment).
+- `QUARK_NOT_FOUND_URL`: opt-in, an unknown code redirects (`302`, `no-store`)
+  to this absolute `http(s)` URL instead of answering `404`.
+
 ## [0.5.0] - 2026-08-09
 
 ### Added

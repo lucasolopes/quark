@@ -98,6 +98,76 @@ pub(crate) const WEBHOOK_TEST_TIMEOUT_SECS: u64 = 5;
 /// Default header carrying the real client IP behind a proxy (Cloudflare).
 /// Overridable via `QUARK_REAL_IP_HEADER` at startup (see `main.rs`).
 pub const DEFAULT_REAL_IP_HEADER: &str = "cf-connecting-ip";
+
+/// `true` for the usual "on" spellings of a boolean env var (`1`, `true`,
+/// `yes`, `on`, case-insensitive). Anything else, including empty, is `false`.
+pub fn env_truthy(v: &str) -> bool {
+    matches!(
+        v.trim().to_ascii_lowercase().as_str(),
+        "1" | "true" | "yes" | "on"
+    )
+}
+
+/// Validates `QUARK_NOT_FOUND_URL`: an absolute `http(s)` URL, trimmed. Empty
+/// means "unset"; anything else is ignored with a warning so a typo can never
+/// turn unknown codes into an open redirect to an attacker-chosen relative path.
+pub fn parse_not_found_url(v: &str) -> Option<String> {
+    let v = v.trim();
+    if v.is_empty() {
+        return None;
+    }
+    if v.starts_with("http://") || v.starts_with("https://") {
+        Some(v.to_string())
+    } else {
+        tracing::warn!("QUARK_NOT_FOUND_URL must be an absolute http(s) URL; ignoring it");
+        None
+    }
+}
+
+/// Appends the visitor's raw query string to `dest`, before any `#fragment`.
+/// `dest` already carrying a query gets `&`, otherwise `?`. An empty or absent
+/// query returns `dest` unchanged.
+pub fn merge_query(dest: &str, query: Option<&str>) -> String {
+    let Some(q) = query
+        .map(|q| q.trim_start_matches('?'))
+        .filter(|q| !q.is_empty())
+    else {
+        return dest.to_string();
+    };
+    let (base, fragment) = match dest.find('#') {
+        Some(i) => (&dest[..i], &dest[i..]),
+        None => (dest, ""),
+    };
+    let sep = if !base.contains('?') {
+        "?"
+    } else if base.ends_with('?') || base.ends_with('&') {
+        ""
+    } else {
+        "&"
+    };
+    format!("{base}{sep}{q}{fragment}")
+}
+
+/// The response for a code that resolves to nothing: a `302` to the
+/// configured `QUARK_NOT_FOUND_URL`, or the historical plain `404`. Never
+/// cached either way, so a code created later is reachable immediately.
+pub(crate) fn not_found_response(st: &AppState) -> Response {
+    match st.not_found_url.as_deref() {
+        Some(url) => (
+            StatusCode::FOUND,
+            [
+                (header::LOCATION, url.to_string()),
+                (header::CACHE_CONTROL, "no-store".to_string()),
+            ],
+        )
+            .into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            [(header::CACHE_CONTROL, "no-store".to_string())],
+        )
+            .into_response(),
+    }
+}
 /// Request timeout for the outbound `reqwest` client built by `reqwest_client`.
 pub(crate) const HTTP_CLIENT_TIMEOUT_SECS: u64 = 10;
 
@@ -1158,13 +1228,7 @@ pub(crate) async fn redirect(
     };
     let id = match resolve_code(&st, route.domain_id, &code).await {
         Ok(Some(id)) => id,
-        Ok(None) => {
-            return (
-                StatusCode::NOT_FOUND,
-                [(header::CACHE_CONTROL, "no-store".to_string())],
-            )
-                .into_response()
-        }
+        Ok(None) => return not_found_response(&st),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     // Scoped by the resolved tenant: on a custom domain, a link owned by a
@@ -1353,6 +1417,11 @@ pub(crate) async fn redirect(
                 note_analytics_drop();
             }
 
+            let location = if st.forward_query {
+                merge_query(&location, raw_query.as_deref())
+            } else {
+                location
+            };
             (
                 StatusCode::FOUND,
                 [
@@ -1362,11 +1431,7 @@ pub(crate) async fn redirect(
             )
                 .into_response()
         }
-        Ok(None) => (
-            StatusCode::NOT_FOUND,
-            [(header::CACHE_CONTROL, "no-store".to_string())],
-        )
-            .into_response(),
+        Ok(None) => not_found_response(&st),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
