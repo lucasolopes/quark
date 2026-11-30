@@ -106,6 +106,8 @@ async fn build_state(
         block_private: true,
         public_host: None,
         real_ip_header: super::DEFAULT_REAL_IP_HEADER.to_string(),
+        forward_query: false,
+        not_found_url: None,
         webhooks,
         multi_tenant,
         license: Default::default(),

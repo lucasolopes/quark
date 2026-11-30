@@ -80,6 +80,8 @@ pub struct TestState {
     block_private: bool,
     public_host: Option<String>,
     real_ip_header: String,
+    forward_query: bool,
+    not_found_url: Option<String>,
     oidc_configured: bool,
     sheets: Option<Arc<SheetsConfig>>,
     slack: Option<Arc<SlackConfig>>,
@@ -111,6 +113,8 @@ impl TestState {
             block_private: true,
             public_host: None,
             real_ip_header: DEFAULT_REAL_IP_HEADER.to_string(),
+            forward_query: false,
+            not_found_url: None,
             oidc_configured: false,
             sheets: None,
             slack: None,
@@ -174,6 +178,16 @@ impl TestState {
 
     pub fn public_host(mut self, public_host: Option<String>) -> Self {
         self.public_host = public_host;
+        self
+    }
+
+    pub fn forward_query(mut self, forward_query: bool) -> Self {
+        self.forward_query = forward_query;
+        self
+    }
+
+    pub fn not_found_url(mut self, not_found_url: Option<String>) -> Self {
+        self.not_found_url = not_found_url;
         self
     }
 
@@ -264,6 +278,8 @@ impl TestState {
             block_private: self.block_private,
             public_host: self.public_host,
             real_ip_header: self.real_ip_header,
+            forward_query: self.forward_query,
+            not_found_url: self.not_found_url,
             webhooks,
             oidc: None,
             oidc_configured: self.oidc_configured,

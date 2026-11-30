@@ -86,6 +86,13 @@ pub struct AppState {
     pub block_private: bool,
     pub public_host: Option<String>,
     pub real_ip_header: String,
+    /// Append the visitor's query string to the redirect destination
+    /// (`QUARK_FORWARD_QUERY`). Off by default: the redirect keeps its
+    /// historical exact-destination behavior unless the operator opts in.
+    pub forward_query: bool,
+    /// Where an unknown code sends the visitor (`QUARK_NOT_FOUND_URL`), as a
+    /// `302`. `None` keeps the plain `404`.
+    pub not_found_url: Option<String>,
     pub webhooks: Arc<WebhookDispatcher>,
     /// OIDC login runtime, present only when OIDC is configured AND initialized.
     pub oidc: Option<Arc<crate::oidc::OidcRuntime>>,

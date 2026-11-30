@@ -305,6 +305,12 @@ async fn main() -> anyhow::Result<()> {
         .map(|h| h.trim().trim_end_matches('.').to_ascii_lowercase());
     let real_ip_header = std::env::var("QUARK_REAL_IP_HEADER")
         .unwrap_or_else(|_| quark::api::DEFAULT_REAL_IP_HEADER.to_string());
+    let forward_query = std::env::var("QUARK_FORWARD_QUERY")
+        .map(|v| quark::api::env_truthy(&v))
+        .unwrap_or(false);
+    let not_found_url = std::env::var("QUARK_NOT_FOUND_URL")
+        .ok()
+        .and_then(|v| quark::api::parse_not_found_url(&v));
 
     let (wh_tx, wh_rx) = tokio::sync::mpsc::channel(WEBHOOK_CHANNEL_CAPACITY);
     let clicked = Arc::new(AtomicBool::new(false));
@@ -464,6 +470,8 @@ async fn main() -> anyhow::Result<()> {
         block_private,
         public_host,
         real_ip_header,
+        forward_query,
+        not_found_url,
         webhooks,
         oidc,
         oidc_configured,
