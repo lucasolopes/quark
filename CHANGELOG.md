@@ -20,6 +20,13 @@ layout are not covered.
 
 ## [Unreleased]
 
+### Fixed
+
+- OIDC login with providers whose `iss` ends in a slash (Authentik,
+  `https://<host>/application/o/<slug>/`, and Auth0). The configured issuer is
+  stored trimmed, so the id_token issuer check rejected every login; both
+  spellings of the configured issuer are now accepted.
+
 ## [0.5.0] - 2026-08-09
 
 ### Added

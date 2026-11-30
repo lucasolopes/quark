@@ -21,6 +21,13 @@ tabelas do ClickHouse não estão cobertos.
 
 ## [Não lançado]
 
+### Corrigido
+
+- Login OIDC com provedores cujo `iss` termina em barra (Authentik,
+  `https://<host>/application/o/<slug>/`, e Auth0). O issuer configurado é
+  guardado sem a barra final, então a checagem do issuer do id_token recusava
+  todo login; agora as duas grafias do issuer configurado são aceitas.
+
 ## [0.5.0] - 2026-08-09
 
 ### Adicionado
