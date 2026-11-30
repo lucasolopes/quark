@@ -85,6 +85,16 @@ never needs them. Each has a dedicated page with the full detail.
 | `QUARK_ANALYTICS_RETENTION_DAYS` | unset (keep indefinitely) | Retention window in days for stored click analytics; older rows are pruned. See [PRIVACY](PRIVACY.md). |
 | `QUARK_KEYCLOAK_BASE_URL` (+ the `QUARK_KEYCLOAK_*` family) | unset (provisioning off) | Enables per-tenant Keycloak realm provisioning: the admin client (`_ADMIN_CLIENT_ID`/`_ADMIN_CLIENT_SECRET`), realm SMTP (`_SMTP_HOST`/`_PORT`/`_USER`/`_PASSWORD`/`_FROM`/`_STARTTLS`), `_LOGIN_THEME`, and `_PANEL_URL`. `_PANEL_URL` is the public base URL of the admin panel (e.g. `https://app.example.com`): when set, it is registered as a valid redirect URI (`{panel}/*`) and set-password emails return the user to `{panel}/login` instead of Keycloak's account console. Cloud-only; the full list and setup are in [RUNBOOK-keycloak-p2e](RUNBOOK-keycloak-p2e.md). **Enterprise only.** Ignored by a Community build; see [LICENSING.md](LICENSING.md). |
 
+## Redirect behavior
+
+Both are off by default, so a redirect keeps answering with exactly the stored
+destination and an unknown code keeps answering `404`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `QUARK_FORWARD_QUERY` | unset (off) | When `1`/`true`/`yes`/`on`, the visitor's query string is appended to the destination: `/promo?utm_source=mail` sends the visitor to `https://example.com/page?utm_source=mail`. A destination that already has a query gets `&`, and a `#fragment` stays at the end. Applies to the final destination after app links, rules, and variants. Useful when migrating from shorteners that forward the query (Shlink does by default). |
+| `QUARK_NOT_FOUND_URL` | unset (`404`) | Absolute `http(s)` URL that an unknown code redirects to, with `302` and `Cache-Control: no-store`, instead of a bare `404`. Anything that is not an absolute `http(s)` URL is ignored with a warning at boot. Expired and visit-exhausted links keep their own per-link `fallback_url`. |
+
 ## Abuse protection
 
 These apply to `POST /` only. The redirect path is never touched by them.

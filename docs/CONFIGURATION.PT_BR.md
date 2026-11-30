@@ -86,6 +86,16 @@ com o detalhe completo.
 | `QUARK_ANALYTICS_RETENTION_DAYS` | sem setar (mantém indefinidamente) | Janela de retenção em dias para os analytics de clique gravados; linhas mais antigas são podadas. Ver [PRIVACY](PRIVACY.PT_BR.md). |
 | `QUARK_KEYCLOAK_BASE_URL` (+ a família `QUARK_KEYCLOAK_*`) | sem setar (provisionamento off) | Liga o provisionamento de realm Keycloak por tenant: o admin client (`_ADMIN_CLIENT_ID`/`_ADMIN_CLIENT_SECRET`), SMTP do realm (`_SMTP_HOST`/`_PORT`/`_USER`/`_PASSWORD`/`_FROM`/`_STARTTLS`), `_LOGIN_THEME` e `_PANEL_URL`. `_PANEL_URL` é a URL pública base do painel admin (por exemplo `https://app.example.com`): quando setada, entra como redirect URI válida (`{panel}/*`) e o e-mail de definição de senha devolve o usuário para `{panel}/login` em vez do account console do Keycloak. Só cloud; a lista completa e o setup estão em [RUNBOOK-keycloak-p2e](RUNBOOK-keycloak-p2e.md). **Só Enterprise.** Um build Community ignora; ver [LICENSING.PT_BR.md](LICENSING.PT_BR.md). |
 
+## Comportamento do redirect
+
+As duas ficam desligadas por padrão: o redirect continua respondendo com
+exatamente o destino gravado, e um código desconhecido continua em `404`.
+
+| Variável | Padrão | Para que serve |
+|---|---|---|
+| `QUARK_FORWARD_QUERY` | não definida (desligado) | Com `1`/`true`/`yes`/`on`, a query string do visitante é anexada ao destino: `/promo?utm_source=mail` leva para `https://example.com/page?utm_source=mail`. Se o destino já tem query, entra `&`, e um `#fragmento` continua no fim. Vale para o destino final, depois de app links, regras e variantes. Útil ao migrar de encurtadores que repassam a query (o Shlink faz isso por padrão). |
+| `QUARK_NOT_FOUND_URL` | não definida (`404`) | URL absoluta `http(s)` para onde um código desconhecido redireciona, com `302` e `Cache-Control: no-store`, em vez de um `404` seco. Qualquer coisa que não seja URL absoluta `http(s)` é ignorada com um aviso no boot. Links expirados ou com visitas esgotadas continuam usando o próprio `fallback_url`. |
+
 ## Proteção contra abuso
 
 Valem só para `POST /`. O caminho do redirect nunca é tocado por elas.

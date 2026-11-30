@@ -21,6 +21,13 @@ tabelas do ClickHouse não estão cobertos.
 
 ## [Não lançado]
 
+### Adicionado
+
+- `QUARK_FORWARD_QUERY`: opcional, anexa a query string do visitante ao
+  destino do redirect (junta com a query existente, mantém o fragmento).
+- `QUARK_NOT_FOUND_URL`: opcional, um código desconhecido redireciona (`302`,
+  `no-store`) para essa URL absoluta `http(s)` em vez de responder `404`.
+
 ## [0.5.0] - 2026-08-09
 
 ### Adicionado
